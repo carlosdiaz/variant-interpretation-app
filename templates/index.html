@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Genomic Variant Interpretation Tool</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1e293b;
+      --muted: #64748b;
+      --line: #d8dee8;
+      --panel: #ffffff;
+      --field: #f8fafc;
+      --accent: #2563eb;
+      --accent-dark: #1d4ed8;
+      --green: #c8ead6;
+      --yellow: #fff0b8;
+      --gray: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #eef2f7;
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.45;
+    }
+
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+
+    header {
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.8rem, 3vw, 2.7rem);
+      letter-spacing: 0;
+    }
+
+    p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 22px;
+      margin-top: 18px;
+      box-shadow: 0 8px 28px rgba(30, 41, 59, 0.06);
+    }
+
+    h2 {
+      margin: 0 0 16px;
+      font-size: 1.1rem;
+      letter-spacing: 0;
+    }
+
+    label {
+      display: block;
+      margin: 16px 0 8px;
+      font-weight: 700;
+      font-size: 0.94rem;
+    }
+
+    textarea,
+    input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--field);
+      color: var(--ink);
+      font: inherit;
+      padding: 12px;
+    }
+
+    textarea {
+      min-height: 150px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+      padding: 10px 14px;
+      min-height: 42px;
+    }
+
+    button:hover {
+      background: var(--accent-dark);
+    }
+
+    button.secondary {
+      background: #334155;
+    }
+
+    button.decision {
+      background: #475569;
+      padding: 8px 10px;
+      min-height: 36px;
+      font-size: 0.86rem;
+      white-space: nowrap;
+    }
+
+    button.decision.selected {
+      background: #0f766e;
+    }
+
+    .spinner {
+      width: 22px;
+      height: 22px;
+      border: 3px solid #cbd5e1;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .status {
+      min-height: 24px;
+      color: var(--muted);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 980px;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid var(--line);
+      padding: 12px;
+      text-align: left;
+      vertical-align: top;
+      font-size: 0.94rem;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .score {
+      border-radius: 6px;
+      display: inline-block;
+      font-weight: 800;
+      min-width: 42px;
+      padding: 6px 10px;
+      text-align: center;
+    }
+
+    .score.high {
+      background: var(--green);
+    }
+
+    .score.mid {
+      background: var(--yellow);
+    }
+
+    .score.low {
+      background: var(--gray);
+    }
+
+    .decision-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @media (max-width: 720px) {
+      main {
+        padding: 20px 12px 32px;
+      }
+
+      section {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Genomic Variant Interpretation Tool</h1>
+      <p>Paste a small variant set, add HPO terms, and review a ranked interpretation table.</p>
+    </header>
+
+    <section>
+      <h2>Input</h2>
+      <form id="analysis-form">
+        <label for="variants">Variants</label>
+        <textarea id="variants" spellcheck="false">BRCA1 17 43094077 G A
+BRCA2 13 32316461 A G
+SCN1A 2 165342465 C T
+MYH7 14 23426833 G A
+CFTR 7 117559593 C T
+LDLR 19 11100238 G A</textarea>
+
+        <label for="hpo-terms">HPO terms</label>
+        <input id="hpo-terms" value="HP:0001250, HP:0000520, HP:0001638" autocomplete="off">
+
+        <div class="actions">
+          <button type="submit">Run analysis</button>
+          <div id="spinner" class="spinner hidden" aria-label="Loading"></div>
+          <span id="status" class="status"></span>
+        </div>
+      </form>
+    </section>
+
+    <section id="results-section" class="hidden">
+      <h2>Results</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Gene</th>
+              <th>Variant</th>
+              <th>Score</th>
+              <th>Frequency</th>
+              <th>ClinVar</th>
+              <th>Rationale</th>
+              <th>Decision</th>
+            </tr>
+          </thead>
+          <tbody id="results-body"></tbody>
+        </table>
+      </div>
+      <div class="actions">
+        <button id="export-decisions" class="secondary" type="button">Export decisions</button>
+        <span id="decision-count" class="status">0 decisions recorded</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.querySelector("#analysis-form");
+    const spinner = document.querySelector("#spinner");
+    const statusText = document.querySelector("#status");
+    const resultsSection = document.querySelector("#results-section");
+    const resultsBody = document.querySelector("#results-body");
+    const exportButton = document.querySelector("#export-decisions");
+    const decisionCount = document.querySelector("#decision-count");
+    const decisions = [];
+
+    function parseVariants(text) {
+      return text.split("\n")
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map(line => {
+          const [gene, chrom, pos, ref, alt] = line.split(/\s+/);
+          return { gene, chrom, pos, ref, alt };
+        });
+    }
+
+    function scoreClass(score) {
+      if (score >= 3) return "high";
+      if (score >= 1) return "mid";
+      return "low";
+    }
+
+    function formatFrequency(value) {
+      if (value === null || value === undefined) return "Not found";
+      return Number(value).toExponential(3);
+    }
+
+    function variantLabel(variant) {
+      return `${variant.chrom}:${variant.pos} ${variant.ref}>${variant.alt}`;
+    }
+
+    function updateDecisionCount() {
+      decisionCount.textContent = `${decisions.length} decision${decisions.length === 1 ? "" : "s"} recorded`;
+    }
+
+    function recordDecision(variant, decision, button) {
+      decisions.push({
+        variant: `${variant.gene} ${variantLabel(variant)}`,
+        decision,
+        timestamp: new Date().toISOString()
+      });
+      button.parentElement.querySelectorAll("button").forEach(item => item.classList.remove("selected"));
+      button.classList.add("selected");
+      updateDecisionCount();
+    }
+
+    function renderResults(results) {
+      resultsBody.innerHTML = "";
+      results.forEach((variant, index) => {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${index + 1}</td>
+          <td>${variant.gene}</td>
+          <td>${variantLabel(variant)}</td>
+          <td><span class="score ${scoreClass(variant.score)}">${variant.score}</span></td>
+          <td>${formatFrequency(variant.frequency)}</td>
+          <td>${variant.classification || "Not found"}</td>
+          <td>${variant.rationale}</td>
+          <td>
+            <div class="decision-group">
+              <button class="decision" type="button" data-decision="Confirm pathogenic">Confirm pathogenic</button>
+              <button class="decision" type="button" data-decision="Mark VUS">Mark VUS</button>
+              <button class="decision" type="button" data-decision="Flag for review">Flag for review</button>
+            </div>
+          </td>
+        `;
+        row.querySelectorAll(".decision").forEach(button => {
+          button.addEventListener("click", () => recordDecision(variant, button.dataset.decision, button));
+        });
+        resultsBody.appendChild(row);
+      });
+      resultsSection.classList.remove("hidden");
+    }
+
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      spinner.classList.remove("hidden");
+      statusText.textContent = "Running annotations...";
+      resultsSection.classList.add("hidden");
+
+      const variants = parseVariants(document.querySelector("#variants").value);
+      const hpo_terms = document.querySelector("#hpo-terms").value
+        .split(",")
+        .map(term => term.trim())
+        .filter(Boolean);
+
+      try {
+        const response = await fetch("/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ variants, hpo_terms })
+        });
+        if (!response.ok) throw new Error("Analysis request failed");
+        const results = await response.json();
+        renderResults(results);
+        statusText.textContent = results.length ? `Returned ${results.length} prioritized variants.` : "No variants matched the submitted HPO terms.";
+      } catch (error) {
+        statusText.textContent = error.message;
+      } finally {
+        spinner.classList.add("hidden");
+      }
+    });
+
+    exportButton.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(decisions, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "variant-decisions.json";
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+  </script>
+</body>
+</html>
